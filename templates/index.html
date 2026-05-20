@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Draw.io AI Builder</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}" />
+  </head>
+  <body>
+    <main class="app-shell">
+      <aside class="sidebar">
+        <div class="brand">
+          <div class="brand-mark">D</div>
+          <div>
+            <h1>Draw.io AI Builder</h1>
+            <p>自然语言生成可编辑 draw.io 图</p>
+          </div>
+        </div>
+
+        <label class="field">
+          <span>图类型</span>
+          <select id="diagramType">
+            <option value="auto">自动判断</option>
+            <option value="flowchart">流程图</option>
+            <option value="architecture">架构图</option>
+            <option value="mindmap">思维导图</option>
+            <option value="sequence">时序图</option>
+            <option value="generic">通用图</option>
+          </select>
+        </label>
+
+        <label class="field grow">
+          <span>需求描述</span>
+          <textarea id="prompt" spellcheck="false">帮我画一个订单系统架构图：用户从 Web 或 App 下单，请求进入 API 网关，然后到订单服务。订单服务调用库存服务锁库存，调用支付服务发起支付，支付成功后发送消息到 MQ，由通知服务发送短信和邮件，同时订单数据写入 MySQL，缓存写入 Redis。</textarea>
+        </label>
+
+        <label class="checkline">
+          <input id="useFallback" type="checkbox" />
+          <span>不用大模型，使用本地规则快速生成</span>
+        </label>
+
+        <div class="actions">
+          <button id="generateBtn" class="primary">生成图</button>
+          <button id="downloadDrawioBtn">下载 .drawio</button>
+          <button id="downloadSvgBtn">保存 SVG</button>
+        </div>
+
+        <div id="status" class="status">等待生成</div>
+        <details class="spec-panel">
+          <summary>模型结构化结果</summary>
+          <pre id="specOutput">{}</pre>
+        </details>
+      </aside>
+
+      <section class="editor-area">
+        <iframe
+          id="drawioFrame"
+          title="draw.io editor"
+          src="https://embed.diagrams.net/?embed=1&proto=json&spin=1&ui=atlas&libraries=1&saveAndExit=0&noExitBtn=1"
+        ></iframe>
+      </section>
+    </main>
+
+    <script>
+      const frame = document.getElementById("drawioFrame");
+      const statusEl = document.getElementById("status");
+      const specOutput = document.getElementById("specOutput");
+      const generateBtn = document.getElementById("generateBtn");
+      const downloadDrawioBtn = document.getElementById("downloadDrawioBtn");
+      const downloadSvgBtn = document.getElementById("downloadSvgBtn");
+      const promptEl = document.getElementById("prompt");
+      const diagramTypeEl = document.getElementById("diagramType");
+      const useFallbackEl = document.getElementById("useFallback");
+
+      let editorReady = false;
+      let currentXml = "";
+      let pendingAction = null;
+      let queuedXml = null;
+
+      function setStatus(text, mode = "") {
+        statusEl.textContent = text;
+        statusEl.dataset.mode = mode;
+      }
+
+      function postToDrawio(message) {
+        frame.contentWindow.postMessage(JSON.stringify(message), "*");
+      }
+
+      function loadXml(xml) {
+        currentXml = xml;
+        if (!editorReady) {
+          queuedXml = xml;
+          return;
+        }
+        postToDrawio({ action: "load", xml });
+      }
+
+      function downloadText(filename, content, mime) {
+        const blob = new Blob([content], { type: mime });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = filename;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        URL.revokeObjectURL(url);
+      }
+
+      function downloadDataUrl(filename, dataUrl) {
+        const link = document.createElement("a");
+        link.href = dataUrl;
+        link.download = filename;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+      }
+
+      async function generateDiagram() {
+        const prompt = promptEl.value.trim();
+        if (!prompt) {
+          setStatus("请先输入需求描述", "error");
+          return;
+        }
+
+        generateBtn.disabled = true;
+        setStatus("正在调用大模型并生成 draw.io XML...");
+        try {
+          const response = await fetch("/api/generate", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              prompt,
+              diagram_type: diagramTypeEl.value,
+              use_fallback: useFallbackEl.checked,
+            }),
+          });
+          const data = await response.json();
+          if (!response.ok) {
+            throw new Error(data.error || "生成失败");
+          }
+          specOutput.textContent = JSON.stringify(data.spec, null, 2);
+          loadXml(data.xml);
+          setStatus(`已生成，可在右侧微调。耗时 ${data.elapsed}s`, "ok");
+        } catch (error) {
+          setStatus(error.message, "error");
+        } finally {
+          generateBtn.disabled = false;
+        }
+      }
+
+      function requestSave(action) {
+        if (!currentXml) {
+          setStatus("请先生成图", "error");
+          return;
+        }
+        pendingAction = action;
+        postToDrawio({ action: "save", xml: currentXml });
+      }
+
+      window.addEventListener("message", (event) => {
+        if (typeof event.data !== "string") return;
+        let message;
+        try {
+          message = JSON.parse(event.data);
+        } catch {
+          return;
+        }
+
+        if (message.event === "init") {
+          editorReady = true;
+          if (queuedXml) {
+            loadXml(queuedXml);
+            queuedXml = null;
+          }
+          return;
+        }
+
+        if (message.event === "save") {
+          currentXml = message.xml || currentXml;
+          if (pendingAction === "drawio") {
+            downloadText("ai-diagram.drawio", currentXml, "application/xml;charset=utf-8");
+            setStatus("已下载 .drawio 文件", "ok");
+            pendingAction = null;
+          } else if (pendingAction === "svg") {
+            setStatus("正在导出 SVG...");
+            postToDrawio({
+              action: "export",
+              format: "svg",
+              xml: currentXml,
+              spin: "Exporting SVG",
+            });
+          }
+          return;
+        }
+
+        if (message.event === "export") {
+          const data = message.data || "";
+          if (pendingAction === "svg") {
+            if (data.startsWith("data:")) {
+              downloadDataUrl("ai-diagram.svg", data);
+            } else {
+              downloadText("ai-diagram.svg", data, "image/svg+xml;charset=utf-8");
+            }
+            setStatus("已导出 SVG", "ok");
+            pendingAction = null;
+          }
+        }
+      });
+
+      generateBtn.addEventListener("click", generateDiagram);
+      downloadDrawioBtn.addEventListener("click", () => requestSave("drawio"));
+      downloadSvgBtn.addEventListener("click", () => requestSave("svg"));
+    </script>
+  </body>
+</html>

@@ -1,0 +1,230 @@
+:root {
+  color-scheme: light;
+  font-family:
+    Inter, "Segoe UI", "Microsoft YaHei", "PingFang SC", Arial, sans-serif;
+  background: #f4f6f8;
+  color: #17202a;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+}
+
+button,
+textarea,
+select {
+  font: inherit;
+}
+
+.app-shell {
+  display: grid;
+  grid-template-columns: minmax(320px, 390px) minmax(0, 1fr);
+  min-height: 100vh;
+}
+
+.sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-height: 100vh;
+  padding: 22px;
+  border-right: 1px solid #d9dee5;
+  background: #ffffff;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-bottom: 8px;
+}
+
+.brand-mark {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 8px;
+  background: #2357a6;
+  color: #ffffff;
+  font-weight: 800;
+}
+
+.brand h1 {
+  margin: 0;
+  font-size: 20px;
+  line-height: 1.2;
+}
+
+.brand p {
+  margin: 4px 0 0;
+  color: #657487;
+  font-size: 13px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.field span,
+.checkline {
+  color: #34465a;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.field.grow {
+  flex: 1;
+  min-height: 260px;
+}
+
+select,
+textarea {
+  width: 100%;
+  border: 1px solid #c8d0da;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #17202a;
+  outline: none;
+}
+
+select {
+  height: 40px;
+  padding: 0 10px;
+}
+
+textarea {
+  flex: 1;
+  min-height: 240px;
+  padding: 12px;
+  resize: vertical;
+  line-height: 1.6;
+}
+
+select:focus,
+textarea:focus {
+  border-color: #2357a6;
+  box-shadow: 0 0 0 3px rgba(35, 87, 166, 0.14);
+}
+
+.checkline {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 500;
+}
+
+.actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.actions .primary {
+  grid-column: 1 / -1;
+}
+
+button {
+  min-height: 40px;
+  border: 1px solid #c8d0da;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #17202a;
+  cursor: pointer;
+  font-weight: 700;
+}
+
+button:hover {
+  background: #f2f5f8;
+}
+
+button:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
+button.primary {
+  border-color: #2357a6;
+  background: #2357a6;
+  color: #ffffff;
+}
+
+button.primary:hover {
+  background: #1d4b90;
+}
+
+.status {
+  min-height: 38px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #eef2f6;
+  color: #34465a;
+  font-size: 14px;
+}
+
+.status[data-mode="ok"] {
+  background: #e6f5ed;
+  color: #236844;
+}
+
+.status[data-mode="error"] {
+  background: #fdeaea;
+  color: #a43d3d;
+}
+
+.spec-panel {
+  border-top: 1px solid #e1e5ea;
+  padding-top: 12px;
+}
+
+.spec-panel summary {
+  cursor: pointer;
+  color: #34465a;
+  font-weight: 700;
+}
+
+.spec-panel pre {
+  max-height: 220px;
+  overflow: auto;
+  padding: 12px;
+  border-radius: 8px;
+  background: #111827;
+  color: #e5edf7;
+  font-size: 12px;
+}
+
+.editor-area {
+  min-width: 0;
+  min-height: 100vh;
+  background: #e9edf2;
+}
+
+#drawioFrame {
+  display: block;
+  width: 100%;
+  height: 100vh;
+  border: 0;
+}
+
+@media (max-width: 900px) {
+  .app-shell {
+    grid-template-columns: 1fr;
+  }
+
+  .sidebar {
+    min-height: auto;
+    border-right: 0;
+    border-bottom: 1px solid #d9dee5;
+  }
+
+  #drawioFrame {
+    height: 72vh;
+  }
+}
